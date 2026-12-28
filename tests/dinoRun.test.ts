@@ -195,7 +195,9 @@ describe("dino run obstacles", () => {
       high.mockRestore();
     }
 
-    const highBird = world.obstacles.find((o) => o.kind === "bird" && o.y === GROUND - 96);
+    const highBird = world.obstacles.find(
+      (o) => o.kind === "bird" && o.y === GROUND - 96,
+    );
     expect(highBird).toBeDefined();
   });
 

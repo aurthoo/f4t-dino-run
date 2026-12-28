@@ -18,6 +18,6 @@ export const useGameStore = create<GameStore>()(
       setMuted: (muted) => set({ muted }),
       toggleMuted: () => set((s) => ({ muted: !s.muted })),
     }),
-    { name: "dino-run-store" }
-  )
+    { name: "dino-run-store" },
+  ),
 );

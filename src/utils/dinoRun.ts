@@ -315,7 +315,8 @@ export function step(
   const newScore = Math.floor(world.distance / 10);
   if (newScore !== world.score) {
     const passed =
-      Math.floor(newScore / SPEED_EVERY) > Math.floor(world.score / SPEED_EVERY);
+      Math.floor(newScore / SPEED_EVERY) >
+      Math.floor(world.score / SPEED_EVERY);
     world.score = newScore;
     if (passed) {
       world.milestone = 1;

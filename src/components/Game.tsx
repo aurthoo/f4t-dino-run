@@ -448,7 +448,12 @@ export default function Game() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const key = (event.key || "").toLowerCase();
-      if (key === " " || key === "spacebar" || key === "arrowup" || key === "w") {
+      if (
+        key === " " ||
+        key === "spacebar" ||
+        key === "arrowup" ||
+        key === "w"
+      ) {
         event.preventDefault();
         if (!event.repeat) doJump();
       } else if (key === "arrowdown" || key === "s") {
