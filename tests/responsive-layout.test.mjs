@@ -3,10 +3,6 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
-const gameComponent = readFileSync(
-  new URL("../src/components/Game.tsx", import.meta.url),
-  "utf8",
-);
 
 const rule = (selector) => {
   const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -26,7 +22,7 @@ test("scales overlay layout with the rendered game canvas", () => {
   assert.match(rule(".tip"), /font-size:\s*clamp\([^;]*cqi/);
 });
 
-test("uses the breakout canvas aspect ratio in the layout rules", () => {
-  assert.match(rule(".wrap"), /width:\s*min\(480px, 100%, max\(240px, calc\(\(100svh - 130px\) \* 0\.75\)\)\)/);
-  assert.doesNotMatch(gameComponent, /width: "min\(520px/);
+test("uses the dino run canvas aspect ratio in the layout rules", () => {
+  assert.match(rule(".wrap"), /width:\s*min\(480px, 100%, max\(240px, calc\(\(100svh - 160px\) \* 1\.5\)\)\)/);
+  assert.match(rule(".touch-row"), /width:\s*min\(480px, 100%, max\(240px, calc\(\(100svh - 160px\) \* 1\.5\)\)\)/);
 });

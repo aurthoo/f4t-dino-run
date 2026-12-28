@@ -1,142 +1,223 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BALL_R,
+  DINO_W,
+  DUCK_W,
+  DUCK_H,
+  DINO_H,
+  GROUND,
   H,
-  PADDLE_W,
-  PLAY_L,
-  PLAY_R,
-  PADDLE_Y,
-  ROW_COLORS,
-  TOP_H,
   W,
   createWorld,
-  launch,
-  prepareServe,
+  jump,
+  setDuck,
   startWorld,
   step,
-  type BreakoutEvent,
-  type BreakoutWorld,
-  type GamePhase,
+  togglePause,
+  type DinoEvent,
+  type DinoPhase,
+  type DinoWorld,
   type GameResult,
-  type InputState,
-} from "../utils/breakout";
+  type Obstacle,
+} from "../utils/dinoRun";
 import { useGameStore } from "../store/gameStore";
 
-function roundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  const radius = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.arcTo(x + w, y + h, x, y + h, radius);
-  ctx.arcTo(x, y + h, x, y, radius);
-  ctx.arcTo(x, y, x + w, y, radius);
-  ctx.closePath();
-}
-
-function drawBreakout(
-  ctx: CanvasRenderingContext2D,
-  world: BreakoutWorld,
-): void {
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#1d2a44");
-  bg.addColorStop(1, "#283a52");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  ctx.fillStyle = "rgba(255,255,255,.06)";
-  for (let i = 0; i < 30; i++) {
-    const x = (i * 137) % W;
-    const y = (i * 89 + 30) % H;
-    ctx.fillRect(x, y, 2, 2);
-  }
-
-  ctx.strokeStyle = "rgba(255,255,255,.25)";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(PLAY_L, H);
-  ctx.lineTo(PLAY_L, TOP_H);
-  ctx.lineTo(PLAY_R, TOP_H);
-  ctx.lineTo(PLAY_R, H);
-  ctx.stroke();
-
-  for (const brick of world.bricks) {
-    if (!brick.alive) continue;
-    ctx.fillStyle = ROW_COLORS[brick.row % ROW_COLORS.length];
-    roundedRect(ctx, brick.x, brick.y, brick.w, brick.h, 4);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,.25)";
-    roundedRect(ctx, brick.x + 2, brick.y + 2, brick.w - 4, 4, 2);
-    ctx.fill();
-  }
+function drawDino(ctx: CanvasRenderingContext2D, world: DinoWorld): void {
+  const { dino, frames } = world;
+  const ducking = dino.ducking;
+  const x = dino.x;
+  const y = ducking ? GROUND - DUCK_H : dino.y;
+  const w = ducking ? DUCK_W : DINO_W;
+  const h = ducking ? DUCK_H : DINO_H;
+  const body = "#4ea24e";
+  const dark = "#3b7d3b";
 
   ctx.save();
-  ctx.shadowColor = "#ffd76e";
-  ctx.shadowBlur = 12;
-  ctx.fillStyle = "#f0f4f8";
-  roundedRect(ctx, world.paddle.x, PADDLE_Y, PADDLE_W, 14, 7);
-  ctx.fill();
-  ctx.restore();
+  if (world.flashT > 0) {
+    ctx.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(frames * 0.9));
+  }
 
-  ctx.fillStyle = "#ff9f1c";
-  roundedRect(
-    ctx,
-    world.paddle.x + PADDLE_W / 2 - 14,
-    PADDLE_Y + 9,
-    28,
-    4,
-    2,
-  );
+  // tail
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.moveTo(x - 4, y + h * 0.45);
+  ctx.lineTo(x - 16, y + h * 0.2);
+  ctx.lineTo(x - 4, y + h * 0.8);
+  ctx.closePath();
   ctx.fill();
 
-  for (const point of world.trail) {
-    ctx.fillStyle = `rgba(255,215,110,${point.life * 0.35})`;
+  // body
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.roundRect(x, y + 10, w - 12, h - 10, 7);
+  ctx.fill();
+
+  // head
+  const hx = x + w - 26;
+  const hy = y - 2;
+  ctx.beginPath();
+  ctx.roundRect(hx, hy, 26, 20, 6);
+  ctx.fill();
+  // snout
+  ctx.beginPath();
+  ctx.roundRect(hx + 18, hy + 8, 10, 9, 3);
+  ctx.fill();
+
+  // eye
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.roundRect(hx + 15, hy + 4, 8, 8, 2);
+  ctx.fill();
+  ctx.fillStyle = "#16301c";
+  ctx.beginPath();
+  ctx.arc(hx + 20, hy + 8, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // legs (two-frame run cycle)
+  ctx.fillStyle = dark;
+  if (ducking) {
     ctx.beginPath();
-    ctx.arc(
-      point.x,
-      point.y,
-      BALL_R * point.life * 0.8,
-      0,
-      Math.PI * 2,
+    ctx.roundRect(x + 6, GROUND - 8, 10, 8, 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(x + 26, GROUND - 8, 10, 8, 2);
+    ctx.fill();
+  } else {
+    const swing = Math.sin(world.legT) > 0;
+    const legY = y + h - 4;
+    ctx.beginPath();
+    ctx.roundRect(x + (swing ? 5 : 9), legY, 8, 12, 3);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(x + (swing ? 19 : 15), legY, 8, 12, 3);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawCactus(ctx: CanvasRenderingContext2D, o: Obstacle): void {
+  ctx.fillStyle = "#3f8f4f";
+  const n = o.n ?? 1;
+  const ow = o.ow ?? 16;
+  for (let i = 0; i < n; i++) {
+    const bx = o.x + i * (ow + 4);
+    ctx.beginPath();
+    ctx.roundRect(bx, o.y, ow, o.h, 6);
+    ctx.fill();
+    // arms
+    ctx.beginPath();
+    ctx.roundRect(bx - 7, o.y + o.h * 0.34, 8, 6, 3);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(bx - 7, o.y + o.h * 0.34, 6, o.h * 0.26, 3);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(bx + ow - 1, o.y + o.h * 0.22, 8, 6, 3);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(bx + ow + 1, o.y + o.h * 0.22, 6, o.h * 0.3, 3);
+    ctx.fill();
+  }
+}
+
+function drawBird(ctx: CanvasRenderingContext2D, o: Obstacle): void {
+  const up = Math.sin(o.wing) > 0;
+  ctx.fillStyle = "#3a4a58";
+  ctx.beginPath();
+  ctx.ellipse(o.x + o.w / 2, o.y + o.h / 2, 14, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(o.x + o.w - 4, o.y + o.h / 2 - 5, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#e8a33d";
+  ctx.beginPath();
+  ctx.moveTo(o.x + o.w + 1, o.y + o.h / 2 - 5);
+  ctx.lineTo(o.x + o.w + 10, o.y + o.h / 2 - 2);
+  ctx.lineTo(o.x + o.w + 1, o.y + o.h / 2 + 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#4a5c6b";
+  if (up) {
+    ctx.beginPath();
+    ctx.ellipse(o.x + 10, o.y + 2, 12, 6, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.ellipse(o.x + 10, o.y + o.h - 2, 12, 6, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawDinoRun(ctx: CanvasRenderingContext2D, world: DinoWorld): void {
+  ctx.save();
+  if (world.shake > 0) {
+    ctx.translate(
+      (Math.random() - 0.5) * 8 * world.shake,
+      (Math.random() - 0.5) * 8 * world.shake,
+    );
+  }
+
+  // sky
+  const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
+  sky.addColorStop(0, "#dceef7");
+  sky.addColorStop(1, "#f2e7cf");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, GROUND + 2);
+
+  // sun
+  ctx.fillStyle = "rgba(255,214,110,.85)";
+  ctx.beginPath();
+  ctx.arc(W - 62, 52, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  // clouds
+  ctx.fillStyle = "rgba(255,255,255,.9)";
+  for (const cloud of world.clouds) {
+    ctx.beginPath();
+    ctx.roundRect(cloud.x, cloud.y, 46 * cloud.s, 14 * cloud.s, 7 * cloud.s);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(
+      cloud.x + 10 * cloud.s,
+      cloud.y - 8 * cloud.s,
+      26 * cloud.s,
+      14 * cloud.s,
+      7 * cloud.s,
     );
     ctx.fill();
   }
 
-  ctx.save();
-  ctx.shadowColor = "#fff";
-  ctx.shadowBlur = 10;
-  ctx.fillStyle = "#fff";
-  ctx.beginPath();
-  ctx.arc(world.ball.x, world.ball.y, BALL_R, 0, Math.PI * 2);
-  ctx.fill();
+  // ground
+  ctx.fillStyle = "#e2d3ab";
+  ctx.fillRect(0, GROUND, W, H - GROUND);
+  ctx.fillStyle = "#c9b88c";
+  ctx.fillRect(0, GROUND, W, 3);
+  ctx.fillStyle = "rgba(120,102,66,.5)";
+  for (let g = -1; g < 14; g++) {
+    const gx = g * 40 - world.groundOff;
+    ctx.fillRect(gx, GROUND + 12, 14, 3);
+    ctx.fillRect(gx + 22, GROUND + 26, 8, 3);
+    ctx.fillRect(gx + 8, GROUND + 44, 18, 3);
+  }
+
+  // obstacles
+  for (const obstacle of world.obstacles) {
+    if (obstacle.kind === "bird") drawBird(ctx, obstacle);
+    else drawCactus(ctx, obstacle);
+  }
+
+  drawDino(ctx, world);
+
+  // milestone flash
+  if (world.milestone > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${world.milestone * 0.35})`;
+    ctx.fillRect(0, 0, W, H);
+  }
   ctx.restore();
-
-  for (const particle of world.particles) {
-    ctx.globalAlpha = Math.max(0, particle.life);
-    ctx.fillStyle = particle.color;
-    ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
-    ctx.globalAlpha = 1;
-  }
-
-  if (world.phase === "serve") {
-    ctx.fillStyle = "rgba(255,255,255,.7)";
-    ctx.font = "600 13px -apple-system, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("CLICK OR PRESS SPACE TO LAUNCH", W / 2, PADDLE_Y - 36);
-  }
 }
 
 export default function Game() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const worldRef = useRef<BreakoutWorld | null>(null);
-  const keysRef = useRef<InputState>({ left: false, right: false });
+  const worldRef = useRef<DinoWorld | null>(null);
   const bestRef = useRef(0);
   const mutedRef = useRef(false);
   const audioRef = useRef<AudioContext | null>(null);
@@ -146,8 +227,8 @@ export default function Game() {
   const setBest = useGameStore((state) => state.setBest);
   const toggleMuted = useGameStore((state) => state.toggleMuted);
 
-  const [hud, setHud] = useState({ score: 0, level: 1, lives: 3 });
-  const [phase, setPhase] = useState<GamePhase>("ready");
+  const [hud, setHud] = useState({ score: 0, best: 0 });
+  const [phase, setPhase] = useState<DinoPhase>("ready");
   const [final, setFinal] = useState<GameResult | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -198,63 +279,53 @@ export default function Game() {
   );
 
   const playEvent = useCallback(
-    (event: BreakoutEvent) => {
+    (event: DinoEvent) => {
       switch (event.type) {
-        case "paddle":
-          beep(440, 0.06, "square", 0.08);
+        case "jump":
+          beep(430, 0.09, "square", 0.07);
+          window.setTimeout(() => beep(700, 0.07, "square", 0.05), 60);
           break;
-        case "wall":
-          beep(320, 0.04, "sine", 0.05);
+        case "land":
+          beep(160, 0.05, "sine", 0.05);
           break;
-        case "brick":
-          beep(520 + (event.row ?? 0) * 60, 0.06, "square", 0.07);
+        case "point":
+          beep(880, 0.07, "square", 0.06);
+          window.setTimeout(() => beep(1180, 0.08, "square", 0.05), 70);
           break;
-        case "lose":
-          beep(200, 0.25, "sawtooth", 0.13);
-          window.setTimeout(() => beep(120, 0.35, "sawtooth", 0.12), 140);
+        case "duck":
+          beep(240, 0.04, "sine", 0.04);
           break;
-        case "level":
-          [523, 659, 784].forEach((freq, index) => {
-            window.setTimeout(() => beep(freq, 0.14, "sine", 0.1), index * 110);
-          });
+        case "hit":
+          beep(200, 0.22, "sawtooth", 0.14);
+          window.setTimeout(() => beep(110, 0.3, "sawtooth", 0.12), 120);
           break;
       }
     },
     [beep],
   );
 
-  const sync = useCallback((world: BreakoutWorld) => {
+  const sync = useCallback((world: DinoWorld) => {
     setHud((previous) =>
-      previous.score === world.score &&
-      previous.level === world.level &&
-      previous.lives === world.lives
+      previous.score === world.score && previous.best === world.best
         ? previous
-        : { score: world.score, level: world.level, lives: world.lives },
+        : { score: world.score, best: world.best },
     );
     setPhase((previous) => (previous === world.phase ? previous : world.phase));
   }, []);
 
   const startGame = useCallback(() => {
-    const world = startWorld(bestRef.current);
-    worldRef.current = world;
-    setHud({ score: 0, level: 1, lives: 3 });
+    worldRef.current = startWorld(bestRef.current);
+    setHud({ score: 0, best: bestRef.current });
     setFinal(null);
     setCopied(false);
-    setPhase("serve");
-  }, []);
-
-  const continueLevel = useCallback(() => {
-    const world = worldRef.current;
-    if (!world) return;
-    prepareServe(world);
-    setPhase("serve");
+    setPhase("playing");
   }, []);
 
   const shareScore = useCallback(async () => {
     const world = worldRef.current;
     if (!world) return;
 
-    const text = `Breakout — ${world.score} points (Level ${world.level})\n${window.location.href}`;
+    const text = `Dino Run — ${world.score} points\n${window.location.href}`;
 
     const done = () => {
       setCopied(true);
@@ -289,6 +360,33 @@ export default function Game() {
     }
   }, []);
 
+  const doJump = useCallback(() => {
+    const world = worldRef.current;
+    if (!world) return;
+
+    if (world.phase === "ready" || world.phase === "over") {
+      startGame();
+      return;
+    }
+    if (jump(world)) playEvent({ type: "jump" });
+  }, [startGame, playEvent]);
+
+  const doDuck = useCallback(
+    (on: boolean) => {
+      const world = worldRef.current;
+      if (!world) return;
+      if (setDuck(world, on)) playEvent({ type: "duck" });
+    },
+    [playEvent],
+  );
+
+  const doPause = useCallback(() => {
+    const world = worldRef.current;
+    if (!world) return;
+    togglePause(world);
+    sync(world);
+  }, [sync]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -310,6 +408,7 @@ export default function Game() {
     let raf = 0;
 
     const loop = (time: number) => {
+      // Next frame first: one broken frame must never kill the whole loop.
       raf = requestAnimationFrame(loop);
       const dt = Math.min((time - last) / 16.666, 2.5);
       last = time;
@@ -318,9 +417,9 @@ export default function Game() {
       if (!world) return;
 
       try {
-        const { events, result } = step(world, dt, keysRef.current);
+        const { events, result } = step(world, dt, { duck: world.duckHeld });
         for (const event of events) playEvent(event);
-        drawBreakout(ctx, world);
+        drawDinoRun(ctx, world);
 
         if (result) {
           setFinal(result);
@@ -346,74 +445,24 @@ export default function Game() {
     };
   }, [playEvent, setBest, sync]);
 
-  const pointerX = (clientX: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return 0;
-    const rect = canvas.getBoundingClientRect();
-    return ((clientX - rect.left) / rect.width) * W;
-  };
-
-  const movePaddleTo = (world: BreakoutWorld, x: number) => {
-    const nextX = Math.max(
-      PLAY_L,
-      Math.min(PLAY_R - PADDLE_W, x - PADDLE_W / 2),
-    );
-    world.paddle.vx = (nextX - world.paddle.x) * 0.25;
-    world.paddle.x = nextX;
-  };
-
-  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const world = worldRef.current;
-    if (!world) return;
-    if (world.phase !== "serve" && world.phase !== "playing") return;
-    movePaddleTo(world, pointerX(event.clientX));
-  };
-
-  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest("button")) return;
-
-    const world = worldRef.current;
-    if (!world) return;
-
-    if (world.phase === "serve") {
-      launch(world);
-      playEvent({ type: "paddle" });
-    } else if (world.phase === "playing") {
-      movePaddleTo(world, pointerX(event.clientX));
-    }
-  };
-
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code === "ArrowLeft" || event.code === "KeyA") {
-        keysRef.current.left = true;
+      const key = (event.key || "").toLowerCase();
+      if (key === " " || key === "spacebar" || key === "arrowup" || key === "w") {
         event.preventDefault();
-      }
-      if (event.code === "ArrowRight" || event.code === "KeyD") {
-        keysRef.current.right = true;
+        if (!event.repeat) doJump();
+      } else if (key === "arrowdown" || key === "s") {
         event.preventDefault();
+        doDuck(true);
+      } else if (key === "p" || key === "escape") {
+        event.preventDefault();
+        doPause();
       }
-      if (event.code !== "Space") return;
-
-      event.preventDefault();
-      const world = worldRef.current;
-      if (!world) return;
-
-      if (world.phase === "ready") startGame();
-      else if (world.phase === "serve") {
-        launch(world);
-        playEvent({ type: "paddle" });
-      } else if (world.phase === "over") startGame();
-      else if (world.phase === "levelup") continueLevel();
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.code === "ArrowLeft" || event.code === "KeyA") {
-        keysRef.current.left = false;
-      }
-      if (event.code === "ArrowRight" || event.code === "KeyD") {
-        keysRef.current.right = false;
-      }
+      const key = (event.key || "").toLowerCase();
+      if (key === "arrowdown" || key === "s") doDuck(false);
     };
 
     window.addEventListener("keydown", onKeyDown);
@@ -422,127 +471,150 @@ export default function Game() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [startGame, playEvent, continueLevel]);
+  }, [doJump, doDuck, doPause]);
 
   return (
-    <div
-      className="wrap"
-      id="wrap"
-      ref={wrapRef}
-      onPointerMove={handlePointerMove}
-      onPointerDown={handlePointerDown}
-    >
-      <canvas ref={canvasRef} width={W} height={H} />
-
-      <div className="hud">
-        <div className="hud-item">
-          <small>SCORE</small>
-          <span>{hud.score}</span>
-        </div>
-        <div className="hud-item">
-          <small>LEVEL</small>
-          <span>{hud.level}</span>
-        </div>
-        <div className="hud-item">
-          <small>LIVES</small>
-          <span>{"❤".repeat(Math.max(0, hud.lives))}</span>
-        </div>
-      </div>
-
-      <button
-        id="mute-btn"
-        type="button"
-        title="Toggle sound"
-        onClick={(event) => {
-          event.currentTarget.blur();
-          toggleMuted();
+    <>
+      <div
+        className="wrap"
+        id="wrap"
+        onPointerDown={(event) => {
+          const target = event.target as HTMLElement;
+          if (target.id === "mute-btn") return;
+          if (target.closest(".btn-row")) return; // overlay buttons handle themselves
+          doJump();
         }}
       >
-        {muted ? "🔇" : "🔊"}
-      </button>
+        <canvas ref={canvasRef} width={W} height={H} />
 
-      {phase === "ready" && (
-        <div className="overlay">
-          <div className="icon-big">🧱</div>
-          <div className="title">
-            <span>BREAKOUT</span>
-            <span className="sub">SMASH EVERY BRICK</span>
+        <div className="hud">
+          <div className="hud-item">
+            <small>SCORE</small>
+            <span>{hud.score}</span>
           </div>
-          <div className="tip">
-            Move with <b>mouse</b> / <b>touch</b> / <b>arrow keys</b>
-            <br />
-            Click or press <b>SPACE</b> to launch
-          </div>
-          <div className="best">
-            {best > 0 ? `Best: ${best}` : "First time!"}
-          </div>
-          <div className="btn-row">
-            <button
-              className="btn-primary"
-              type="button"
-              onClick={(event) => {
-                event.currentTarget.blur();
-                startGame();
-              }}
-            >
-              START
-            </button>
+          <div className="hud-item">
+            <small>BEST</small>
+            <span>{hud.best}</span>
           </div>
         </div>
-      )}
 
-      {phase === "over" && final && (
-        <div className="overlay">
-          <div className="medal">{final.medal}</div>
-          <div className="score-final">{final.score}</div>
-          {final.isRecord && <div className="new-record">🏆 NEW RECORD!</div>}
-          <div className="best">Best: {final.best}</div>
-          <div className="btn-row">
-            <button
-              className="btn-primary"
-              type="button"
-              onClick={(event) => {
-                event.currentTarget.blur();
-                startGame();
-              }}
-            >
-              PLAY AGAIN
-            </button>
-            <button
-              className="btn-ghost"
-              type="button"
-              onClick={(event) => {
-                event.currentTarget.blur();
-                void shareScore();
-              }}
-            >
-              {copied ? "Copied!" : "SHARE SCORE"}
-            </button>
-          </div>
-        </div>
-      )}
+        <button
+          id="mute-btn"
+          type="button"
+          title="Toggle sound"
+          onClick={(event) => {
+            event.stopPropagation();
+            event.currentTarget.blur();
+            toggleMuted();
+          }}
+        >
+          {muted ? "🔇" : "🔊"}
+        </button>
 
-      {phase === "levelup" && (
-        <div className="overlay">
-          <div className="medal">⚡</div>
-          <div className="title" style={{ fontSize: 30 }}>
-            LEVEL {hud.level}
+        {phase === "paused" && <div className="paused-tag">PAUSED</div>}
+
+        {phase === "ready" && (
+          <div className="overlay">
+            <div className="icon-big">🦖</div>
+            <div className="title">
+              <span>DINO RUN</span>
+              <span className="sub">RUN · JUMP · DODGE</span>
+            </div>
+            <div className="tip">
+              Press <b>SPACE</b> / <b>↑</b> to jump · hold <b>↓</b> to duck
+              <br />
+              On mobile tap <b>JUMP</b> or hold <b>DUCK</b>
+            </div>
+            <div className="best">
+              {best > 0 ? `Best: ${best}` : "First time!"}
+            </div>
+            <div className="btn-row">
+              <button
+                className="btn-primary"
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  event.currentTarget.blur();
+                  startGame();
+                }}
+              >
+                START
+              </button>
+            </div>
           </div>
-          <div className="tip">Ball gets faster. Bricks get tougher.</div>
-          <div className="btn-row">
-            <button
-              className="btn-primary"
-              type="button"
-              onClick={(event) => {
-                event.currentTarget.blur();
-                continueLevel();
-              }}
-            >
-              CONTINUE
-            </button>
+        )}
+
+        {phase === "over" && final && (
+          <div className="overlay">
+            <div className="medal">{final.medal}</div>
+            <div className="over-title">GAME OVER</div>
+            <div className="score-final">{final.score}</div>
+            {final.isRecord && <div className="new-record">🏆 NEW RECORD!</div>}
+            <div className="best">Best: {final.best}</div>
+            <div className="btn-row">
+              <button
+                className="btn-primary"
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  event.currentTarget.blur();
+                  startGame();
+                }}
+              >
+                PLAY AGAIN
+              </button>
+              <button
+                className="btn-ghost"
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  event.currentTarget.blur();
+                  void shareScore();
+                }}
+              >
+                {copied ? "Copied!" : "SHARE SCORE"}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+
+      <div className="touch-row">
+        <button
+          className="btn-jump"
+          type="button"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            doJump();
+          }}
+        >
+          JUMP
+        </button>
+        <button
+          className="btn-duck"
+          type="button"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            doDuck(true);
+            if (
+              event.currentTarget.setPointerCapture &&
+              event.pointerId !== undefined
+            ) {
+              try {
+                event.currentTarget.setPointerCapture(event.pointerId);
+              } catch {
+                // Pointer capture is best-effort.
+              }
+            }
+          }}
+          onPointerUp={() => doDuck(false)}
+          onPointerCancel={() => doDuck(false)}
+          onPointerLeave={() => doDuck(false)}
+          onLostPointerCapture={() => doDuck(false)}
+        >
+          DUCK
+        </button>
+      </div>
+    </>
   );
 }

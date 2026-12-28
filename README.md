@@ -1,18 +1,19 @@
-# Breakout - Free4Talk External App
+# Dino Run - Free4Talk External App
 
-**Breakout** is a React-based brick breaker game built as an External App for [Free4Talk](https://free4talk.com). A paddle deflects a ball to smash brick walls; the game has three lives and endless levels. It runs inside an iframe within Free4Talk rooms, communicating through the Free4Talk Integration Protocol.
+**Dino Run** is a React-based endless runner game built as an External App for [Free4Talk](https://free4talk.com). A dinosaur sprints through the desert; jump the cacti, duck the birds, and survive as the speed climbs. It runs inside an iframe within Free4Talk rooms, communicating through the Free4Talk Integration Protocol.
 
 ## Overview
 
-Breakout is a classic arcade brick breaker. Move the paddle with the mouse, touch, or arrow keys, launch the ball with a click or `SPACE`, and keep it in play to clear each board. The game features:
+Dino Run is a classic endless runner. Jump with `SPACE`, `↑`, a click, or a tap; hold `↓` to duck under low-flying birds; press `P` or `Esc` to pause. The game features:
 
-- **Endless levels** with more brick rows and a faster ball each level
-- **Angle-based paddle hits** — where you hit the ball changes its rebound angle
-- **Score, level, and lives HUD** with a brick-shatter particle effect
-- **Best score persistence** and a new-record badge
+- **Endless desert run** with cacti (single, double, big) and two bird heights that appear past 300 points
+- **Speed ramp** — the world gets +0.5 faster every 100 points, up to a cap
+- **Score and best HUD** with a milestone flash every 100 points
+- **Best score persistence**, medal rankings, and a new-record badge
 - **Sound toggle** and automatic muting when the room is minimized
+- **On-screen JUMP / DUCK buttons** so touch players are never stuck
 - **Share score** via clipboard
-- **Responsive canvas** for desktop and mobile
+- **Responsive canvas** (480×320 landscape) for desktop and mobile
 
 The app follows the [Free4Talk External App Integration Protocol](https://github.com/daoquangphuong/app-store), communicating with Free4Talk via `window.postMessage` and rendering participant profiles using iframes.
 
@@ -46,21 +47,21 @@ pnpm preview
 ### Project Structure
 
 ```
-f4t-breakout/
+f4t-dino-run/
 ├── src/
 │   ├── App.tsx               # Root component with Free4Talk integration
-│   ├── App.css               # Layout, canvas, HUD, overlays
+│   ├── App.css               # Layout, canvas, HUD, overlays, touch controls
 │   ├── main.tsx              # React root rendering
-│   ├── components/Game.tsx   # Breakout canvas, input, loop, HUD, audio
+│   ├── components/Game.tsx   # Dino Run canvas, input, loop, HUD, audio
 │   ├── store/free4talkStore.ts # Free4Talk participant and room state
 │   ├── store/gameStore.ts     # Zustand store (best score, mute state)
-│   └── utils/breakout.ts     # Pure game constants, types, and logic
+│   └── utils/dinoRun.ts       # Pure game constants, types, and logic
 ├── public/
 │   ├── free4talk.js          # Free4Talk API library
 │   ├── icon.png              # 48×48 app icon
 │   └── favicon.svg
 ├── tests/
-│   ├── breakout.test.ts      # Pure logic tests
+│   ├── dinoRun.test.ts       # Pure logic tests
 │   ├── free4talkStore.test.mjs
 │   └── responsive-layout.test.mjs
 ├── vite.config.ts            # Vite configuration
@@ -90,7 +91,7 @@ Key event listeners in `App.tsx`:
 - `free4talk:ready` - Initialization complete
 - `free4talk:message` - Message from another participant
 
-The pure game logic lives in `src/utils/breakout.ts`; `Game.tsx` owns only the canvas, rAF loop, input, HUD, overlays, and audio. This keeps the rules testable with `pnpm test`.
+The pure game logic lives in `src/utils/dinoRun.ts`; `Game.tsx` owns only the canvas, rAF loop, input, HUD, overlays, and audio. This keeps the rules testable with `pnpm test`.
 
 ### Testing Locally
 
@@ -105,8 +106,8 @@ The pure game logic lives in `src/utils/breakout.ts`; `Game.tsx` owns only the c
    - `free4talk:me` event received with participant ID
    - `free4talk:participant-list` updated correctly
    - `free4talk:display-mode` handled (audio mutes when minimized)
-   - START launches the ball; the paddle tracks the mouse/touch/arrow keys
-   - Score increases as bricks break; the game-over overlay shows after the third lost life
+   - START (or `SPACE` / tap) begins the run; `↑` jumps, `↓` ducks, on-screen buttons work
+   - Score climbs as you run; the game-over overlay shows after a collision
    - PLAY AGAIN resets; best and mute persist across reload
 
 ### Publishing Requirements
@@ -128,8 +129,8 @@ Send email to: `free4talk.help@gmail.com`
 ```
 Subject: Request to Publish an External App on Free4Talk
 
-App Name: Breakout
-App Description: A React-based brick breaker where a paddle smashes bricks through endless levels.
+App Name: Dino Run
+App Description: A React-based endless runner where a dinosaur jumps cacti and ducks birds through an ever-faster desert.
 GitHub Username: your-username
 GitHub Repository: your-repo
 App Path: /
