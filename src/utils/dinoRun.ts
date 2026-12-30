@@ -55,6 +55,7 @@ export interface Cloud {
 }
 
 export interface DinoWorld {
+  width: number;
   phase: DinoPhase;
   dino: Dino;
   obstacles: Obstacle[];
@@ -129,22 +130,23 @@ export function hitTest(a: Box, b: Box): boolean {
   );
 }
 
-function makeCloud(): Cloud {
+function makeCloud(width: number): Cloud {
   return {
-    x: Math.random() * W,
+    x: Math.random() * width,
     y: 30 + Math.random() * 60,
     s: 0.6 + Math.random() * 0.6,
   };
 }
 
-function recycleCloud(cloud: Cloud): void {
-  cloud.x = W + 30 + Math.random() * 60;
+function recycleCloud(cloud: Cloud, width: number): void {
+  cloud.x = width + 30 + Math.random() * 60;
   cloud.y = 26 + Math.random() * 66;
   cloud.s = 0.6 + Math.random() * 0.6;
 }
 
-export function createWorld(best = 0): DinoWorld {
+export function createWorld(best = 0, width = W): DinoWorld {
   return {
+    width,
     phase: "ready",
     dino: {
       x: DINO_X,
@@ -154,7 +156,7 @@ export function createWorld(best = 0): DinoWorld {
       ducking: false,
     },
     obstacles: [],
-    clouds: [makeCloud(), makeCloud(), makeCloud(), makeCloud()],
+    clouds: [makeCloud(width), makeCloud(width), makeCloud(width), makeCloud(width)],
     speed: BASE_SPEED,
     distance: 0,
     score: 0,
@@ -218,7 +220,7 @@ export function spawnObstacle(world: DinoWorld): void {
     const low = Math.random() < BIRD_LOW_CHANCE;
     world.obstacles.push({
       kind: "bird",
-      x: W + 20,
+      x: world.width + 20,
       w: 34,
       h: 26,
       y: low ? GROUND - 58 : GROUND - 96,
@@ -231,7 +233,7 @@ export function spawnObstacle(world: DinoWorld): void {
     const ow = big ? 24 : 16;
     world.obstacles.push({
       kind: "cactus",
-      x: W + 20,
+      x: world.width + 20,
       w: ow * n + (n - 1) * 4,
       h: oh,
       y: GROUND - oh,
@@ -258,7 +260,7 @@ function updateEffects(world: DinoWorld, dt: number): void {
   for (const cloud of world.clouds) {
     cloud.x -=
       (world.phase === "playing" ? world.speed * 0.22 : 0.5) * dt * cloud.s;
-    if (cloud.x < -70) recycleCloud(cloud);
+    if (cloud.x < -70) recycleCloud(cloud, world.width);
   }
 }
 

@@ -1,7 +1,7 @@
-# Free4Talk External App Integration for Breakout
+# Free4Talk External App Integration for Dino Run
 
-This document explains the Free4Talk External App integration for the Breakout game.
-Based on the Free4Talk External App Integration Protocol.
+This document explains the Free4Talk External App integration for the Dino Run
+game. Based on the Free4Talk External App Integration Protocol.
 
 ## Before You Start
 
@@ -19,13 +19,16 @@ Based on the Free4Talk External App Integration Protocol.
 - Three display modes: `NORMAL`, `MINIMIZED`, and custom
 - Two protocols for messages: `TCP` (reliable) and `UDP` (best-effort)
 
-### Supported Features in Breakout
+### Supported Features in Dino Run
 
 - ✅ Send and receive messages between participants
-- ✅ Display participant names and avatars via iframes
+- ✅ Lobby roster, per-round seats, readiness, and owner-only start
+- ✅ Two synchronized players in one owner-authoritative session
+- ✅ Read-only spectators for additional participants
+- ✅ Display participant names as text (the host renders profile iframes)
 - ✅ Handle display mode changes (auto-mute when minimized)
-- ✅ Owner/guest role management
-- ✅ TCP and UDP message sending
+- ✅ Owner/guest role management and host-lost handling
+- ✅ TCP and UDP message sending (the app uses TCP for authoritative traffic)
 
 ### Unsupported / Limited Features
 
@@ -93,19 +96,26 @@ This app does not render name/avatar iframes; the Free4Talk host renders partici
 
 ### 6. Display Mode Handling
 
-When `DISPLAY_MODE` is `MINIMIZED`, your app **must mute all audio output**. Breakout keeps the mute state in its Zustand store and calls `setMuted(true)` from an effect on `free4talk:display-mode`; it does not auto-unmute when returning to `NORMAL`, so an explicit mute is respected.
+When `DISPLAY_MODE` is `MINIMIZED`, your app **must mute all audio output**. Dino Run keeps the best/muted state in its Zustand store and calls `setMuted(true)` from an effect on `free4talk:display-mode`; it does not auto-unmute when returning to `NORMAL`, so an explicit mute is respected.
 
 ## Project Structure
 
 ```
-f4t-breakout/
+f4t-dino-run/
 ├── src/
-│   ├── App.tsx                # Root component rendering Game canvas
+│   ├── App.tsx                # Root component with Free4Talk integration
 │   ├── main.tsx               # React root rendering
-│   ├── components/Game.tsx    # Breakout game logic and canvas
+│   ├── components/Game.tsx    # Multiplayer canvas, input, HUD, overlays
+│   ├── components/LobbyOverlay.tsx
+│   ├── components/ResultOverlay.tsx
+│   ├── net/multiplayerSession.ts   # Owner-authoritative session/transport
+│   ├── net/useMultiplayerSession.ts
 │   ├── store/free4talkStore.ts # Free4Talk participant and room state
 │   ├── store/gameStore.ts     # Zustand store (best score, mute state)
-│   └── utils/breakout.ts      # Game constants, types, physics
+│   └── utils/
+│       ├── dinoRun.ts        # Pure lane physics/constants
+│       ├── multiplayerRun.ts # Pure shared world, seats, round/snapshots
+│       └── drawMultiRun.ts   # Two-lane canvas rendering
 └── vite.config.ts
 ```
 
@@ -134,6 +144,9 @@ f4t-breakout/
    - Initialize and send `READY` to Free4Talk
    - Receive `ME`, `PARTICIPANT_LIST`, `DISPLAY_MODE`
    - Handle display mode changes
+   - Show the lobby roster with seats/roles/ready; guest READY works; owner START stays disabled until both players are ready and enables after
+   - Start the shared round with two lanes; guest input affects only the guest lane; spectators see the state with no controls
+   - Owner pause/resume syncs to all clients; guest/spectator have no RESUME
    - Allow message sending/receiving
 
 ### Local Development
@@ -170,8 +183,8 @@ Send email to: `free4talk.help@gmail.com`
 ```
 Subject: Request to Publish an External App on Free4Talk
 
-App Name: Breakout
-App Description: A React-based brick breaker where a paddle smashes bricks through endless levels.
+App Name: Dino Run
+App Description: A React-based endless runner with a lobby, two synchronized players, and read-only spectators.
 GitHub Username: your-username
 GitHub Repository: your-repo
 App Path: /
@@ -209,6 +222,9 @@ Contact Email: developer@example.com
 - [ ] `free4talk:me` event received with participant ID
 - [ ] `free4talk:participant-list` updated correctly
 - [ ] `free4talk:display-mode` handled (mute/unmute)
+- [ ] Lobby roster/seats/ready shown; owner START gated until both players ready
+- [ ] Two-player round runs in two lanes; spectator is read-only; guest input affects only its lane
+- [ ] Owner pause/resume syncs to all clients; guest/spectator have no RESUME
 - [ ] Messages sent and received via TCP/UDP
 - [ ] Profile iframes render correctly
 

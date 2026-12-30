@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "node --test tests/free4talkStore.test.mjs tests/responsive-layout.test.mjs && vitest run tests/dinoRun.test.ts",
+    "test": "node --test tests/free4talkStore.test.mjs tests/responsive-layout.test.mjs && vitest run tests/dinoRun.test.ts tests/multiplayerRun.test.ts tests/multiplayerSession.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

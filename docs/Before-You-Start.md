@@ -1,4 +1,4 @@
-# Before You Start - Breakout Free4Talk App
+# Before You Start - Dino Run Free4Talk App
 
 This document explains important limitations, privacy requirements, supported features, and policies before starting development.
 
@@ -18,13 +18,16 @@ This document explains important limitations, privacy requirements, supported fe
 - Participant IDs are temporary and room-scoped (change per room)
 - Three display modes: `NORMAL`, `MINIMIZED`, and custom
 
-### Supported Features in Breakout
+### Supported Features in Dino Run
 
 ✅ Send and receive messages between participants
-✅ Display participant names and avatars via iframes
+✅ Lobby roster, seats, readiness, and owner-only start
+✅ Two synchronized players in one owner-authoritative session
+✅ Read-only spectators
+✅ Display participant names as text (host may render profile iframes)
 ✅ Handle display mode changes (auto-mute when minimized)
-✅ Owner/guest role management
-✅ TCP and UDP message sending
+✅ Owner/guest role management and host-lost handling
+✅ TCP and UDP message sending (TCP for authoritative traffic)
 
 ### Unsupported / Limited Features
 

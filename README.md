@@ -1,19 +1,17 @@
 # Dino Run - Free4Talk External App
 
-**Dino Run** is a React-based endless runner game built as an External App for [Free4Talk](https://free4talk.com). A dinosaur sprints through the desert; jump the cacti, duck the birds, and survive as the speed climbs. It runs inside an iframe within Free4Talk rooms, communicating through the Free4Talk Integration Protocol.
+**Dino Run** is a React-based endless runner game built as an External App for [Free4Talk](https://free4talk.com). A dinosaur sprints through the desert; jump the cacti, duck the birds, and survive as the speed climbs. It runs inside an iframe within Free4Talk rooms, communicating through the Free4Talk Integration Protocol. Inside a room the app is multiplayer-only: a lobby, one owner-authoritative two-player session, and read-only spectators.
 
 ## Overview
 
 Dino Run is a classic endless runner. Jump with `SPACE`, `↑`, a click, or a tap; hold `↓` to duck under low-flying birds; press `P` or `Esc` to pause. The game features:
 
-- **Endless desert run** with cacti (single, double, big) and two bird heights that appear past 300 points
-- **Speed ramp** — the world gets +0.5 faster every 100 points, up to a cap
-- **Score and best HUD** with a milestone flash every 100 points
-- **Best score persistence**, medal rankings, and a new-record badge
-- **Sound toggle** and automatic muting when the room is minimized
-- **On-screen JUMP / DUCK buttons** so touch players are never stuck
-- **Share score** via clipboard
-- **Responsive canvas** (480×320 landscape) for desktop and mobile
+- **Lobby** — participant roster, per-round seats (owner seat 1, first guest seat 2, everyone else a spectator), ready states, and an owner-only start when both players are ready
+- **Two-player shared session** — one owner-authoritative round with two side-by-side lanes; inputs and state are synchronized, and the round ends at 500 points or when both players are down (higher score wins, tie is a draw)
+- **Spectators** — third and later participants watch the same session read-only, with no controls and no ready/start actions
+- **Host-lost** — owner departure ends the session with no takeover; a new owner starts a fresh lobby
+- **Lane rules** — jump/duck, cacti and birds, speed ramp, medals, best score, pause, and on-screen JUMP/DUCK buttons
+- **Preserved style** — 480×320 landscape canvas, mute-on-minimized, footer, and the existing visual language
 
 The app follows the [Free4Talk External App Integration Protocol](https://github.com/daoquangphuong/app-store), communicating with Free4Talk via `window.postMessage` and rendering participant profiles using iframes.
 
@@ -52,16 +50,25 @@ f4t-dino-run/
 │   ├── App.tsx               # Root component with Free4Talk integration
 │   ├── App.css               # Layout, canvas, HUD, overlays, touch controls
 │   ├── main.tsx              # React root rendering
-│   ├── components/Game.tsx   # Dino Run canvas, input, loop, HUD, audio
+│   ├── components/Game.tsx   # Canvas, input, HUD, lobby/result overlays, audio
+│   ├── components/LobbyOverlay.tsx
+│   ├── components/ResultOverlay.tsx
+│   ├── net/multiplayerSession.ts   # Owner-authoritative session/transport
+│   ├── net/useMultiplayerSession.ts
 │   ├── store/free4talkStore.ts # Free4Talk participant and room state
 │   ├── store/gameStore.ts     # Zustand store (best score, mute state)
-│   └── utils/dinoRun.ts       # Pure game constants, types, and logic
+│   └── utils/
+│       ├── dinoRun.ts        # Pure lane physics/constants
+│       ├── multiplayerRun.ts # Pure shared world, seats, round/snapshots
+│       └── drawMultiRun.ts   # Two-lane canvas rendering
 ├── public/
 │   ├── free4talk.js          # Free4Talk API library
 │   ├── icon.png              # 48×48 app icon
 │   └── favicon.svg
 ├── tests/
-│   ├── dinoRun.test.ts       # Pure logic tests
+│   ├── dinoRun.test.ts       # Lane physics tests
+│   ├── multiplayerRun.test.ts # Shared-world/session rules
+│   ├── multiplayerSession.test.ts
 │   ├── free4talkStore.test.mjs
 │   └── responsive-layout.test.mjs
 ├── vite.config.ts            # Vite configuration
@@ -91,7 +98,7 @@ Key event listeners in `App.tsx`:
 - `free4talk:ready` - Initialization complete
 - `free4talk:message` - Message from another participant
 
-The pure game logic lives in `src/utils/dinoRun.ts`; `Game.tsx` owns only the canvas, rAF loop, input, HUD, overlays, and audio. This keeps the rules testable with `pnpm test`.
+The pure lane physics lives in `src/utils/dinoRun.ts`, the pure shared-world/seats/snapshot logic in `src/utils/multiplayerRun.ts`, and the owner-authoritative transport/state in `src/net/multiplayerSession.ts`; `Game.tsx` owns the canvas, render loop, input, HUD, overlays, and audio. This keeps the rules testable with `pnpm test`.
 
 ### Testing Locally
 
@@ -104,11 +111,12 @@ The pure game logic lives in `src/utils/dinoRun.ts`; `Game.tsx` owns only the ca
 4. Verify:
    - `free4talk:ready` event received
    - `free4talk:me` event received with participant ID
-   - `free4talk:participant-list` updated correctly
+   - `free4talk:participant-list` updated correctly; self is synthesized from `ME`, not required in the remote-only list
    - `free4talk:display-mode` handled (audio mutes when minimized)
-   - START (or `SPACE` / tap) begins the run; `↑` jumps, `↓` ducks, on-screen buttons work
-   - Score climbs as you run; the game-over overlay shows after a collision
-   - PLAY AGAIN resets; best and mute persist across reload
+   - Lobby shows the roster with seats/roles/ready; the guest can READY; the owner START stays disabled until both players are ready and becomes enabled after both ready
+   - START begins the shared round: both lanes animate; the guest's JUMP/DUCK affects only the guest lane; scores update for both players; the spectator sees the same state with no controls
+   - Owner `P` pauses all clients; guest/spectator show PAUSED and have no RESUME; host RESUME resumes
+   - Best score and mute persist across reload
 
 ### Publishing Requirements
 
@@ -130,7 +138,7 @@ Send email to: `free4talk.help@gmail.com`
 Subject: Request to Publish an External App on Free4Talk
 
 App Name: Dino Run
-App Description: A React-based endless runner where a dinosaur jumps cacti and ducks birds through an ever-faster desert.
+App Description: A React-based endless runner with a lobby, two synchronized players, and read-only spectators.
 GitHub Username: your-username
 GitHub Repository: your-repo
 App Path: /

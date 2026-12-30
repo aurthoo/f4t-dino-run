@@ -61,6 +61,20 @@ describe("dino run setup", () => {
     expect(world.best).toBe(250);
     expect(world.speed).toBe(BASE_SPEED);
   });
+
+  test("a lane uses its own width for clouds and spawns", () => {
+    const lane = createWorld(0, 240);
+
+    expect(lane.width).toBe(240);
+    expect(lane.clouds.every((cloud) => cloud.x >= 0 && cloud.x < 240)).toBe(true);
+
+    spawnObstacle(lane);
+    expect(lane.obstacles[0].x).toBe(260);
+
+    const full = createWorld(0);
+    expect(full.width).toBe(480);
+    expect(full.clouds.every((cloud) => cloud.x >= 0 && cloud.x < 480)).toBe(true);
+  });
 });
 
 describe("dino actions", () => {

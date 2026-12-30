@@ -1,4 +1,4 @@
-# Integration Protocol - Breakout Free4Talk App
+# Integration Protocol - Dino Run Free4Talk App
 
 This document explains how External Apps communicate with Free4Talk using postMessage, handle participants, and render participant profiles.
 
@@ -20,6 +20,10 @@ Free4Talk sends initial data in this order:
 2. **`PARTICIPANT_LIST`** - Array of `{ id, role }`
 3. **`DISPLAY_MODE`** - `'NORMAL'` or `'MINIMIZED'`
 4. **`READY`** - Initialization complete
+
+Production `PARTICIPANT_LIST` carries remote participants only; the local
+participant arrives in `ME`. Apps must synthesize self for rosters/seat
+calculations and never gate readiness/start on self appearing in the list.
 
 ## 3. Handle Events
 
@@ -54,7 +58,7 @@ window.addEventListener("free4talk:participant-list", (event) => {
 window.addEventListener("free4talk:display-mode", (event) => {
   const { from, data: displayMode } = event.detail;
   console.info("FROM", from, "display-mode", displayMode);
-  // Handle auto-mute when minimized. Breakout stores mute state in Zustand
+  // Handle auto-mute when minimized. Dino Run stores mute state in Zustand
   // and does not auto-unmute when returning to NORMAL.
   if (displayMode === "MINIMIZED") {
     useGameStore.getState().setMuted(true);
@@ -99,11 +103,13 @@ free4Talk.sendUdpMessage("participant-id", "Real-time data");
 
 ## 5. Participant Profiles
 
-This app does not render name/avatar iframes; the Free4Talk host renders participant profiles. Participant info is received through the `free4talk:me` and `free4talk:participant-list` events.
+This app shows participant names as text; profile iframes, if used, are
+rendered by the Free4Talk host. Participant info is received through the
+`free4talk:me` and `free4talk:participant-list` events.
 
 ## 6. Display Mode Handling
 
-When `DISPLAY_MODE` is `MINIMIZED`, the app must be silent. Breakout stores the mode in `useFree4TalkStore` and mutes its game audio in `App.tsx`; it does not auto-unmute when returning to `NORMAL` so an explicit mute is respected.
+When `DISPLAY_MODE` is `MINIMIZED`, the app must be silent. Dino Run stores the mode in `useFree4TalkStore` and mutes its game audio in `App.tsx`; it does not auto-unmute when returning to `NORMAL` so an explicit mute is respected.
 
 ## 7. Full Integration Example
 
